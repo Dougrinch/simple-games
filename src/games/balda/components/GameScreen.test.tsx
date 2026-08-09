@@ -868,9 +868,14 @@ describe('GameScreen', () => {
     const completed = completeNearlyCompletedGame(
       makeNearlyCompletedGame('completed-game'),
     )
-    render(<GameScreen {...gameScreenProps({ game: completed })} />)
+    const { rerender } = render(
+      <GameScreen {...gameScreenProps({ game: completed })} />,
+    )
 
-    expect(screen.getByText('Победил hinhillaa')).toBeInTheDocument()
+    expect(screen.getByText('Ухх, дурацкая вражина')).toHaveClass(
+      'final-result',
+    )
+    expect(screen.queryByText('Финиш')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'ГАААААЛЯ!!' }),
     ).not.toBeInTheDocument()
@@ -880,6 +885,15 @@ describe('GameScreen', () => {
     expect(
       screen.queryByRole('button', { name: 'Сдаться' }),
     ).not.toBeInTheDocument()
+
+    rerender(
+      <GameScreen
+        {...gameScreenProps({ game: completed, playerId: 'hinhillaa' })}
+      />,
+    )
+    expect(
+      screen.getByText('Хаха, так этой вражине и надо'),
+    ).toBeInTheDocument()
   })
 
   it('hides surrender behind the turn button regardless of turn', () => {
@@ -1030,7 +1044,7 @@ describe('GameScreen', () => {
     expect(screen.getByRole('button', { name: 'Мой ход' })).toBeDisabled()
   })
 
-  it('explains a resignation to both players', () => {
+  it('shows the completed result to both players after a resignation', () => {
     const resigned = resignGame(
       game(),
       'grinch131',
@@ -1049,7 +1063,7 @@ describe('GameScreen', () => {
         })}
       />,
     )
-    expect(screen.getByText('Поражение. Ты сдался.')).toBeInTheDocument()
+    expect(screen.getByText('Ухх, дурацкая вражина')).toBeInTheDocument()
 
     rerender(
       <GameScreen
@@ -1059,7 +1073,9 @@ describe('GameScreen', () => {
         })}
       />,
     )
-    expect(screen.getByText('Победа! Вражина сдалась.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Хаха, так этой вражине и надо'),
+    ).toBeInTheDocument()
   })
 
   it('validates and submits a complete move immediately on pointer release', () => {
