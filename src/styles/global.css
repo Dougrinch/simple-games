@@ -399,7 +399,8 @@ button:disabled {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 
-.final-result p {
+.final-result {
+  width: 100%;
   margin: 0;
   color: var(--muted);
   text-align: right;
@@ -502,14 +503,6 @@ button:disabled {
   border-color: rgb(238 190 92 / 45%);
   color: var(--gold);
   background: rgb(238 190 92 / 12%);
-}
-
-.final-result {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .game-status > .final-result {

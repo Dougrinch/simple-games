@@ -614,9 +614,7 @@ describe('App states and orchestration', () => {
         'grinch131',
         { expectedRevision: 0 },
       )
-      expect(
-        screen.getByText('Поражение. Ты сдался.'),
-      ).toBeInTheDocument()
+      expect(screen.getByText('Ухх, дурацкая вражина')).toBeInTheDocument()
     })
     expect(pushMocks.notifyOtherPlayer).toHaveBeenCalledWith('resignation')
   })

@@ -430,23 +430,13 @@ export function GameScreen({
             )}
           </>
         ) : (
-          <div className="final-result">
-            <span className="turn-pill">Финиш</span>
-            <p>
-              {game.result?.completionReason === 'resignation'
-                ? game.result.resignedByPlayerId === playerId
-                  ? 'Поражение. Ты сдался.'
-                  : 'Победа! Вражина сдалась.'
-                : game.result?.isDraw
-                  ? 'Ничья. Красиво разошлись.'
-                  : game.result?.winnerPlayerId === playerId
-                    ? 'Ты победил!'
-                    : `Победил ${playerName(
-                        game.result?.winnerPlayerId ?? game.playerIds[0],
-                        profiles,
-                      )}`}
-            </p>
-          </div>
+          <p className="final-result">
+            {game.result?.isDraw
+              ? 'Ничья. Красиво разошлись.'
+              : game.result?.winnerPlayerId === playerId
+                ? 'Хаха, так этой вражине и надо'
+                : 'Ухх, дурацкая вражина'}
+          </p>
         )}
       </section>
 
