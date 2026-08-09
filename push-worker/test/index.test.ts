@@ -281,7 +281,13 @@ describe('push Worker API', () => {
     })
   })
 
-  it('uses the usual title and reminder text for a nudge', async () => {
+  it.each([
+    ['nudge', 'Слышь, вражина, ходи или сдавайся!'],
+    ['game-won', 'Подлая вражина обманом победила'],
+    ['game-not-won', 'Никчемная вражина не смогла победить'],
+    ['resignation', 'Трусливая вражина сдалась'],
+    ['new-game', 'Глупая вражина хочет отыграться'],
+  ] as const)('uses the expected text for %s', async (kind, body) => {
     const fetcher = queuedFetch([
       json({ users: [{ email: 'grinch131@gmail.com' }] }),
       json({
@@ -302,7 +308,7 @@ describe('push Worker API', () => {
       request('/notifications/turn', {
         method: 'POST',
         headers: { authorization: 'Bearer valid-token' },
-        body: '{"kind":"nudge"}',
+        body: JSON.stringify({ kind }),
       }),
       env,
       ctx,
@@ -313,7 +319,7 @@ describe('push Worker API', () => {
     expect(response.status).toBe(202)
     expect(JSON.parse(sender.mock.calls[0]?.[1] ?? '{}')).toMatchObject({
       title: 'Важное сообщение',
-      body: 'Слышь, вражина, ходи или сдавайся!',
+      body,
     })
   })
 
@@ -401,7 +407,7 @@ describe('push Worker API', () => {
     expect(response.status).toBe(202)
     expect(sender).not.toHaveBeenCalled()
     expect(errorLog).toHaveBeenCalledWith(
-      expect.stringContaining('"event":"turn_notification_failed"'),
+      expect.stringContaining('"event":"notification_failed"'),
     )
   })
 })

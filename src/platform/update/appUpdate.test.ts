@@ -61,6 +61,41 @@ describe('application update manager', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
+  it('clears notifications when an existing application becomes visible', async () => {
+    const close = vi.fn()
+    const getNotifications = vi.fn().mockResolvedValue([{ close }])
+    const registration = {
+      getNotifications,
+    } as unknown as ServiceWorkerRegistration
+    const register = vi.fn().mockResolvedValue(registration)
+    const getRegistration = vi.fn().mockResolvedValue(registration)
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register, getRegistration },
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(manifestResponse()),
+    )
+    const manager = startAppUpdateManager({
+      checkIntervalMs: 60_000,
+      onNotice: vi.fn(),
+    })
+    await manager.ready
+    getNotifications.mockClear()
+    close.mockClear()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+
+    document.dispatchEvent(new Event('visibilitychange'))
+
+    await vi.waitFor(() => {
+      expect(getRegistration).toHaveBeenCalledWith('/')
+      expect(getNotifications).toHaveBeenCalledOnce()
+      expect(close).toHaveBeenCalledOnce()
+    })
+    manager.stop()
+  })
+
   it('reloads once with every unseen note from a newer deployment', async () => {
     const postMessage = vi.fn()
     const update = vi.fn().mockResolvedValue(undefined)

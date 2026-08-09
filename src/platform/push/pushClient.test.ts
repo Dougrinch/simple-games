@@ -213,7 +213,13 @@ describe('push client', () => {
     )
   })
 
-  it('requests a nudge notification explicitly', async () => {
+  it.each([
+    'nudge',
+    'game-won',
+    'game-not-won',
+    'resignation',
+    'new-game',
+  ] as const)('requests a %s notification explicitly', async (kind) => {
     Object.assign(firebaseMocks.services.auth, {
       currentUser: { uid: 'uid-grinch131' } as User,
     })
@@ -223,11 +229,11 @@ describe('push client', () => {
     )
     vi.stubGlobal('fetch', fetchMock)
 
-    await notifyOtherPlayer('nudge')
+    await notifyOtherPlayer(kind)
 
     expect(fetchMock).toHaveBeenCalledWith(
       'https://push.example/notifications/turn',
-      expect.objectContaining({ body: '{"kind":"nudge"}' }),
+      expect.objectContaining({ body: JSON.stringify({ kind }) }),
     )
   })
 

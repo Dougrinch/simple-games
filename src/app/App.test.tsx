@@ -113,6 +113,55 @@ function session(
   }
 }
 
+async function submitFirstAvailableMove(): Promise<void> {
+  const user = userEvent.setup()
+  await user.click(
+    screen.getByRole('gridcell', { name: 'Пустая клетка 1, 0' }),
+  )
+  await user.click(screen.getByRole('button', { name: 'Буква А' }))
+
+  const board = screen.getByRole('grid', {
+    name: 'Игровое поле 5 на 5',
+  })
+  const draftCell = screen.getByRole('gridcell', {
+    name: 'Клетка 1, 0, буква А, черновик',
+  })
+  const firstStartCell = screen.getByRole('gridcell', {
+    name: 'Клетка 2, 0, буква Б',
+  })
+  const secondStartCell = screen.getByRole('gridcell', {
+    name: 'Клетка 2, 1, буква Е',
+  })
+  Object.defineProperty(document, 'elementFromPoint', {
+    configurable: true,
+    value: vi
+      .fn()
+      .mockReturnValueOnce(firstStartCell)
+      .mockReturnValue(secondStartCell),
+  })
+
+  fireEvent.pointerDown(draftCell, {
+    pointerId: 4,
+    clientX: 20,
+    clientY: 80,
+  })
+  fireEvent.pointerMove(board, {
+    pointerId: 4,
+    clientX: 50,
+    clientY: 150,
+  })
+  fireEvent.pointerMove(board, {
+    pointerId: 4,
+    clientX: 150,
+    clientY: 150,
+  })
+  fireEvent.pointerUp(board, {
+    pointerId: 4,
+    clientX: 150,
+    clientY: 150,
+  })
+}
+
 describe('App states and orchestration', () => {
   beforeEach(() => {
     authMocks.session = { status: 'signed-out' }
@@ -231,6 +280,7 @@ describe('App states and orchestration', () => {
     expect(
       screen.getByRole('grid', { name: 'Игровое поле 5 на 5' }),
     ).toBeInTheDocument()
+    expect(pushMocks.notifyOtherPlayer).toHaveBeenCalledWith('new-game')
   })
 
   it('shows schema and permission subscription failures without a snapshot', () => {
@@ -436,7 +486,6 @@ describe('App states and orchestration', () => {
   })
 
   it('notifies the other player only after a move is confirmed', async () => {
-    const user = userEvent.setup()
     authMocks.session = {
       status: 'authorized',
       playerId: 'grinch131',
@@ -466,57 +515,68 @@ describe('App states and orchestration', () => {
     repositoryMocks.submitMove.mockResolvedValue(moved.value)
     render(<App />)
 
-    await user.click(
-      screen.getByRole('gridcell', { name: 'Пустая клетка 1, 0' }),
-    )
-    await user.click(screen.getByRole('button', { name: 'Буква А' }))
-
-    const board = screen.getByRole('grid', {
-      name: 'Игровое поле 5 на 5',
-    })
-    const draftCell = screen.getByRole('gridcell', {
-      name: 'Клетка 1, 0, буква А, черновик',
-    })
-    const firstStartCell = screen.getByRole('gridcell', {
-      name: 'Клетка 2, 0, буква Б',
-    })
-    const secondStartCell = screen.getByRole('gridcell', {
-      name: 'Клетка 2, 1, буква Е',
-    })
-    Object.defineProperty(document, 'elementFromPoint', {
-      configurable: true,
-      value: vi
-        .fn()
-        .mockReturnValueOnce(firstStartCell)
-        .mockReturnValue(secondStartCell),
-    })
-
-    fireEvent.pointerDown(draftCell, {
-      pointerId: 4,
-      clientX: 20,
-      clientY: 80,
-    })
-    fireEvent.pointerMove(board, {
-      pointerId: 4,
-      clientX: 50,
-      clientY: 150,
-    })
-    fireEvent.pointerMove(board, {
-      pointerId: 4,
-      clientX: 150,
-      clientY: 150,
-    })
-    fireEvent.pointerUp(board, {
-      pointerId: 4,
-      clientX: 150,
-      clientY: 150,
-    })
+    await submitFirstAvailableMove()
 
     await vi.waitFor(() => {
       expect(repositoryMocks.submitMove).toHaveBeenCalledOnce()
-      expect(pushMocks.notifyOtherPlayer).toHaveBeenCalledOnce()
+      expect(pushMocks.notifyOtherPlayer).toHaveBeenCalledWith('turn')
     })
   })
+
+  it.each([
+    ['grinch131', 'game-won'],
+    ['hinhillaa', 'game-not-won'],
+  ] as const)(
+    'reports a completed move with winner %s as %s',
+    async (winnerPlayerId, expectedKind) => {
+      authMocks.session = {
+        status: 'authorized',
+        playerId: 'grinch131',
+        user: authorizedUser,
+      }
+      const initialGame = createInitialGame(
+        'game-1',
+        'БЕРЕГ',
+        'grinch131',
+        1,
+      )
+      const moved = applyMove(
+        initialGame,
+        'grinch131',
+        {
+          expectedRevision: 0,
+          cell: '1_0',
+          letter: 'А',
+          path: ['1_0', '2_0', '2_1'],
+        },
+        2,
+      )
+      if (!moved.ok) {
+        throw new Error(moved.message)
+      }
+      repositoryMocks.session = session({ game: initialGame })
+      repositoryMocks.submitMove.mockResolvedValue({
+        ...moved.value,
+        status: 'completed',
+        completedAt: 3,
+        turnPlayerId: null,
+        result: {
+          winnerPlayerId,
+          isDraw: false,
+          scores: { ...moved.value.scores },
+          completionReason: 'board-full',
+          resignedByPlayerId: null,
+        },
+      })
+      render(<App />)
+
+      await submitFirstAvailableMove()
+
+      await vi.waitFor(() => {
+        expect(pushMocks.notifyOtherPlayer).toHaveBeenCalledWith(expectedKind)
+      })
+    },
+  )
 
   it('confirms and submits a resignation with the current revision', async () => {
     const user = userEvent.setup()
@@ -558,7 +618,7 @@ describe('App states and orchestration', () => {
         screen.getByText('Поражение. Ты сдался.'),
       ).toBeInTheDocument()
     })
-    expect(pushMocks.notifyOtherPlayer).not.toHaveBeenCalled()
+    expect(pushMocks.notifyOtherPlayer).toHaveBeenCalledWith('resignation')
   })
 
   it('sends a nudge notification from the turn submenu', async () => {

@@ -1,4 +1,7 @@
-import { registerAppServiceWorker } from '../serviceWorker/registration'
+import {
+  clearAppNotifications,
+  registerAppServiceWorker,
+} from '../serviceWorker/registration'
 
 const LAST_SEEN_RELEASE_KEY = 'balda-last-seen-release-id'
 const PENDING_NOTICE_KEY = 'balda-pending-update-notice'
@@ -410,6 +413,7 @@ export function startAppUpdateManager({
   }
   const handleVisibilityChange = () => {
     if (document.visibilityState === 'visible') {
+      void clearAppNotifications().catch(() => undefined)
       void checkNow()
     }
   }

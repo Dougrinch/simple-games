@@ -190,7 +190,13 @@ export async function enablePushNotifications(
   )
 }
 
-export type PushNotificationKind = 'turn' | 'nudge'
+export type PushNotificationKind =
+  | 'turn'
+  | 'nudge'
+  | 'game-won'
+  | 'game-not-won'
+  | 'resignation'
+  | 'new-game'
 
 export async function notifyOtherPlayer(
   kind: PushNotificationKind = 'turn',
