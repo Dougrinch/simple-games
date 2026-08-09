@@ -13,8 +13,30 @@ import {
   RepositoryError,
   type BaldaSession,
 } from '../games/balda/repository'
-import type { CellKey, MoveDraft, PlayerId, WordRating } from '../games/balda/types'
-import { notifyOtherPlayer } from '../platform/push/pushClient'
+import type {
+  BaldaGame,
+  CellKey,
+  MoveDraft,
+  PlayerId,
+  WordRating,
+} from '../games/balda/types'
+import {
+  notifyOtherPlayer,
+  type PushNotificationKind,
+} from '../platform/push/pushClient'
+
+function moveNotificationKind(
+  game: BaldaGame,
+  playerId: PlayerId,
+): PushNotificationKind {
+  if (game.status !== 'completed') {
+    return 'turn'
+  }
+
+  return game.result?.winnerPlayerId === playerId
+    ? 'game-won'
+    : 'game-not-won'
+}
 
 function LoadingScreen({
   title = 'Загружаем игру',
@@ -304,6 +326,9 @@ function AuthorizedGame({
             }
           : current,
       )
+      void notifyOtherPlayer('new-game').catch((error: unknown) => {
+        console.error('Sending a new game notification failed.', error)
+      })
     } catch (error) {
       markOffline(error)
       const text =
@@ -336,8 +361,10 @@ function AuthorizedGame({
       )
       setDraft(null)
       setKeyboardOpen(false)
-      void notifyOtherPlayer().catch((error: unknown) => {
-        console.error('Sending a turn notification failed.', error)
+      void notifyOtherPlayer(
+        moveNotificationKind(confirmedGame, playerId),
+      ).catch((error: unknown) => {
+        console.error('Sending a move notification failed.', error)
       })
     } catch (error) {
       markOffline(error)
@@ -437,6 +464,9 @@ function AuthorizedGame({
       setSession((current) =>
         current ? { ...current, game: confirmedGame } : current,
       )
+      void notifyOtherPlayer('resignation').catch((error: unknown) => {
+        console.error('Sending a resignation notification failed.', error)
+      })
     } catch (error) {
       markOffline(error)
       if (

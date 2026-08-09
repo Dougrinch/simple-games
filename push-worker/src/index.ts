@@ -11,7 +11,22 @@ const PLAYER_BY_EMAIL = {
 } as const
 
 type PlayerId = (typeof PLAYER_BY_EMAIL)[keyof typeof PLAYER_BY_EMAIL]
-type NotificationKind = 'turn' | 'nudge'
+type NotificationKind =
+  | 'turn'
+  | 'nudge'
+  | 'game-won'
+  | 'game-not-won'
+  | 'resignation'
+  | 'new-game'
+
+const NOTIFICATION_BODIES: Record<NotificationKind, string> = {
+  turn: 'Вражина сделала свой ход.',
+  nudge: 'Слышь, вражина, ходи или сдавайся!',
+  'game-won': 'Подлая вражина обманом победила',
+  'game-not-won': 'Никчемная вражина не смогла победить',
+  resignation: 'Трусливая вражина сдалась',
+  'new-game': 'Глупая вражина хочет отыграться',
+}
 
 export type FetchFunction = (
   input: RequestInfo | URL,
@@ -195,11 +210,20 @@ async function notificationKind(request: Request): Promise<NotificationKind> {
   if (kind === undefined || kind === 'turn') {
     return 'turn'
   }
-  if (kind === 'nudge') {
-    return 'nudge'
+  switch (kind) {
+    case 'nudge':
+      return 'nudge'
+    case 'game-won':
+      return 'game-won'
+    case 'game-not-won':
+      return 'game-not-won'
+    case 'resignation':
+      return 'resignation'
+    case 'new-game':
+      return 'new-game'
+    default:
+      throw new HttpError(400, 'Notification kind is invalid.')
   }
-
-  throw new HttpError(400, 'Notification kind is invalid.')
 }
 
 function parseSubscription(value: unknown): PushSubscription | null {
@@ -290,7 +314,7 @@ function pushErrorStatus(error: unknown): number | null {
   return error instanceof webpush.WebPushError ? error.statusCode : null
 }
 
-async function deliverTurnNotifications(
+async function deliverNotifications(
   recipientPlayerId: PlayerId,
   idToken: string,
   kind: NotificationKind,
@@ -306,10 +330,7 @@ async function deliverTurnNotifications(
     )
     const payload = JSON.stringify({
       title: 'Важное сообщение',
-      body:
-        kind === 'nudge'
-          ? 'Слышь, вражина, ходи или сдавайся!'
-          : 'Вражина сделала свой ход.',
+      body: NOTIFICATION_BODIES[kind],
       data: { url: env.APP_URL },
     })
     let sent = 0
@@ -340,14 +361,16 @@ async function deliverTurnNotifications(
       }),
     )
 
-    logInfo('turn_notification_completed', {
+    logInfo('notification_completed', {
+      kind,
       recipientPlayerId,
       subscriptions: subscriptions.length,
       sent,
       failed,
     })
   } catch (error) {
-    logError('turn_notification_failed', {
+    logError('notification_failed', {
+      kind,
       recipientPlayerId,
       statusCode: error instanceof HttpError ? error.status : null,
       errorName: error instanceof Error ? error.name : 'UnknownError',
@@ -373,9 +396,9 @@ export async function handleRequest(
     origin = allowedOrigin(request, env)
     const url = new URL(request.url)
     const isPublicKeyRoute = url.pathname === '/vapid-public-key'
-    const isTurnRoute = url.pathname === '/notifications/turn'
+    const isNotificationRoute = url.pathname === '/notifications/turn'
 
-    if (!isPublicKeyRoute && !isTurnRoute) {
+    if (!isPublicKeyRoute && !isNotificationRoute) {
       return jsonResponse({ error: 'Not found.' }, 404, origin)
     }
 
@@ -418,7 +441,7 @@ export async function handleRequest(
     const recipientPlayerId = otherPlayer(callerPlayerId)
 
     ctx.waitUntil(
-      deliverTurnNotifications(
+      deliverNotifications(
         recipientPlayerId,
         idToken,
         kind,
