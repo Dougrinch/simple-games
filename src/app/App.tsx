@@ -38,6 +38,15 @@ function moveNotificationKind(
     : 'game-not-won'
 }
 
+function newGameNotificationKind(
+  game: BaldaGame | null | undefined,
+  playerId: PlayerId,
+): PushNotificationKind {
+  return game?.result?.winnerPlayerId === playerId
+    ? 'new-game-repeat'
+    : 'new-game'
+}
+
 function LoadingScreen({
   title = 'Загружаем игру',
   text = 'Проверяем аккаунт и ищем актуальную партию.',
@@ -311,6 +320,8 @@ function AuthorizedGame({
       return
     }
 
+    const notificationKind = newGameNotificationKind(session?.game, playerId)
+
     setPendingOperation('create')
     setMessage(null)
     setDraft(null)
@@ -326,7 +337,7 @@ function AuthorizedGame({
             }
           : current,
       )
-      void notifyOtherPlayer('new-game').catch((error: unknown) => {
+      void notifyOtherPlayer(notificationKind).catch((error: unknown) => {
         console.error('Sending a new game notification failed.', error)
       })
     } catch (error) {

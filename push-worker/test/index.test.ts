@@ -287,6 +287,7 @@ describe('push Worker API', () => {
     ['game-not-won', 'Никчемная вражина не смогла победить'],
     ['resignation', 'Трусливая вражина сдалась'],
     ['new-game', 'Глупая вражина хочет отыграться'],
+    ['new-game-repeat', 'Вражина верит, что сможет повторить'],
   ] as const)('uses the expected text for %s', async (kind, body) => {
     const fetcher = queuedFetch([
       json({ users: [{ email: 'grinch131@gmail.com' }] }),

@@ -197,6 +197,7 @@ export type PushNotificationKind =
   | 'game-not-won'
   | 'resignation'
   | 'new-game'
+  | 'new-game-repeat'
 
 export async function notifyOtherPlayer(
   kind: PushNotificationKind = 'turn',

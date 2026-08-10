@@ -18,6 +18,7 @@ type NotificationKind =
   | 'game-not-won'
   | 'resignation'
   | 'new-game'
+  | 'new-game-repeat'
 
 const NOTIFICATION_BODIES: Record<NotificationKind, string> = {
   turn: 'Вражина сделала свой ход.',
@@ -26,6 +27,7 @@ const NOTIFICATION_BODIES: Record<NotificationKind, string> = {
   'game-not-won': 'Никчемная вражина не смогла победить',
   resignation: 'Трусливая вражина сдалась',
   'new-game': 'Глупая вражина хочет отыграться',
+  'new-game-repeat': 'Вражина верит, что сможет повторить',
 }
 
 export type FetchFunction = (
@@ -221,6 +223,8 @@ async function notificationKind(request: Request): Promise<NotificationKind> {
       return 'resignation'
     case 'new-game':
       return 'new-game'
+    case 'new-game-repeat':
+      return 'new-game-repeat'
     default:
       throw new HttpError(400, 'Notification kind is invalid.')
   }
