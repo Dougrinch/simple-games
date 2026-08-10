@@ -283,6 +283,41 @@ describe('App states and orchestration', () => {
     expect(pushMocks.notifyOtherPlayer).toHaveBeenCalledWith('new-game')
   })
 
+  it.each([
+    ['grinch131', 'new-game-repeat'],
+    ['hinhillaa', 'new-game'],
+  ] as const)(
+    'uses the previous result when %s starts another game',
+    async (winnerPlayerId, expectedKind) => {
+      const user = userEvent.setup()
+      authMocks.session = {
+        status: 'authorized',
+        playerId: 'grinch131',
+        user: authorizedUser,
+      }
+      const previousGame = resignGame(
+        createInitialGame('previous-game', 'БЕРЕГ', 'grinch131', 1),
+        winnerPlayerId === 'grinch131' ? 'hinhillaa' : 'grinch131',
+        { expectedRevision: 0 },
+        2,
+      )
+      if (!previousGame.ok) {
+        throw new Error(previousGame.message)
+      }
+      repositoryMocks.session = session({ game: previousGame.value })
+      repositoryMocks.createGame.mockResolvedValue(
+        createInitialGame('created-game', 'БЕРЕГ', 'grinch131', 3),
+      )
+      render(<App />)
+
+      await user.click(screen.getByRole('button', { name: 'Новая игра' }))
+
+      await vi.waitFor(() => {
+        expect(pushMocks.notifyOtherPlayer).toHaveBeenCalledWith(expectedKind)
+      })
+    },
+  )
+
   it('shows schema and permission subscription failures without a snapshot', () => {
     authMocks.session = {
       status: 'authorized',

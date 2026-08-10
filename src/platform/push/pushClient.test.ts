@@ -219,6 +219,7 @@ describe('push client', () => {
     'game-not-won',
     'resignation',
     'new-game',
+    'new-game-repeat',
   ] as const)('requests a %s notification explicitly', async (kind) => {
     Object.assign(firebaseMocks.services.auth, {
       currentUser: { uid: 'uid-grinch131' } as User,
